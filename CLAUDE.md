@@ -38,22 +38,30 @@ Rules and findings for the Dependencies repo (the vendored third-party libraries
 
 ## mongoose 7 (`Projects/mongoose7`)
 
-- **7.23** (2026-11-10, from 7.1): `mongoose.c`/`mongoose.h` from the `7.23` tag, unchanged but for CRLF and one
-  line (below). Nothing links it yet - Galactic is on `mongoose6` - it is here for a port of Galactic's web servers. Its
+- **7.24** (2026-12-09, from 7.23; 7.1 before that): `mongoose.c`/`mongoose.h` from the `7.24` tag, unchanged but
+  for CRLF and one line (below). Galactic's web code is on it (since 2026-11-10); GalacticTools and RemoteDeck still
+  link `mongoose6_static`. Its
   `mg_http_serve_file` reads through `struct mg_fs` (stat, open, read, seek, close), answers `If-None-Match` with
   304 and one `Range` with 206/416, and keeps the connection open; it sends no `Last-Modified`. Built Win32/x64,
   Debug/Release, with no warnings; the Debug library imports only what XP has (sockets with `select`,
-  `GetTickCount`, `FindFirstFileW`...). Not built off Windows yet. `_WIN32_WINNT` is not defined for it, so
-  `mongoose.h` sets 0x0600 - harmless today (nothing Vista-only is called), but check the imports again after an
-  update.
+  `GetTickCount`, `FindFirstFileW`...; checked again for 7.24). Not built off Windows yet. `_WIN32_WINNT` is not
+  defined for it, so `mongoose.h` sets 0x0600 - harmless today (nothing Vista-only is called), but check the imports
+  again after an update.
+- **7.24 lists no folder unless asked**: `MG_ENABLE_DIRLIST` is gone for `mg_http_serve_opts::enable_dir_listing`
+  (with `enable_delete` and `enable_upload` beside it, all off in options zeroed with `= {}`). 7.23 listed folders on
+  Windows and Unix (its `MG_ENABLE_DIRLIST` was 1 there), so a folder under Galactic's `htdocs` (`CHttpServer` with
+  no resource manager) is now a 403, not a listing. 7.24 also replaced `mg_http_start_*` with `mg_http_stream_body`;
+  nothing used either.
 - **TLS is its OpenSSL backend on our LibreSSL** (`MG_TLS=MG_TLS_OPENSSL`, LibreSSL's headers where LibreSSL is
   built; FreeBSD's base OpenSSL there). A program linking `mongoose7_static` links `ssl_static` and `crypto_static`
   too - no `bcrypt`, as YY-Thunks gives LibreSSL its `BCryptGenRandom` (see LibreSSL below). Consumers need no define: `mongoose.h` declares the same for any backend.
   **The one patch**: `BIO_set_init(bio, 1)` after mongoose makes its BIO in `mg_tls_init`. OpenSSL's `BIO_new`
   marks a BIO whose method has no `create` initialised; LibreSSL's doesn't, so every read failed with
-  `BIO_R_UNINITIALIZED` ("tls hs: rc -1") and no handshake ever finished. Keep it across an update. Seen working
-  (Debug Win32): an HTTPS server on it, with a self-signed RSA certificate, answered curl with 200. The client
-  side (`mg_http_connect` to `https://`, checking a CA) is not tried yet.
+  `BIO_R_UNINITIALIZED` ("tls hs: rc -1") and no handshake ever finished. Keep it across an update (7.24's
+  `mg_tls_init` makes its BIO the same way). Seen working (7.24, 2026-12-09, a test program, x86 and x64, Debug and
+  Release): HTTP (a whole file, a range as 206, `If-None-Match` as 304, a folder as 403), WebSocket echo (text, and a
+  200 KB binary message), and HTTPS and `wss://` with the client checking a self-signed certificate as its CA - and
+  refusing it for another host name.
 - **No compression**: it links no zlib/zstd. `mg_http_serve_file` only sends `<file>.gz` beside a file, when one is
   there and the client takes gzip; WebSockets have no `permessage-deflate`.
 
