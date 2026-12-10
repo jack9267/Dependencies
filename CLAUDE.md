@@ -183,7 +183,7 @@ Rules and findings for the Dependencies repo (the vendored third-party libraries
 
 ## sqlite (`Projects/sqlite`)
 
-- **3.54.1, stock** (2026-11-13, from 3.51.0): the six files of sqlite.org's `sqlite-autoconf-<n>.tar.gz` that are
+- **3.55.0, stock** (2026-12-09, from 3.54.1; 3.51.0 before that): the six files of sqlite.org's `sqlite-autoconf-<n>.tar.gz` that are
   built or installed - `sqlite3.c`, `shell.c` (the CLI, not built), `sqlite3.rc` and `sqlite3rc.h` in `src`,
   `sqlite3.h` and `sqlite3ext.h` in `include` - checked against the download page's SHA3-256 (`hashlib.sha3_256`).
   The tarball's year folder isn't on the page's links: it is `https://sqlite.org/<year>/`. `sqlite3.rc` had been
@@ -192,9 +192,10 @@ Rules and findings for the Dependencies repo (the vendored third-party libraries
   (threadsafe 1). Galactic uses it (`Settings.cpp`, `InternetCache`).
 - **XP**: compare the DLL's imports with the last build's after an update. 3.54.1's x86 DLL takes `GetDriveTypeW`,
   `GetFileSizeEx`, `GetOverlappedResult` and `SetFilePointerEx` where 3.51.0 took none (all Windows 2000), and no
-  longer the ANSI and `LockFile` ones; `KERNEL32` and `msvcrt` only. Built x86 and x64, Debug and Release, no
-  warnings; a test linking `sqlite3_static` passed in all four (version, JSON, a WAL database: 10,000 rows in a
-  transaction, an indexed query, a rollback, read-only reopen, `integrity_check`).
+  longer the ANSI and `LockFile` ones; `KERNEL32` and `msvcrt` only. 3.55.0's imports and exports are 3.54.1's
+  exactly. Built x86 and x64, Debug and Release, no warnings; a test linking `sqlite3_static` passed in all four
+  (version, JSON, a WAL database: 10,000 rows in a transaction, an indexed query, a rollback, read-only reopen,
+  `integrity_check`; for 3.55.0 also a partial covering index and a JSON integer too big for 64 bits).
 
 ## SDL (`Projects/SDL`)
 
