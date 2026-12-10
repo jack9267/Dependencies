@@ -10,6 +10,7 @@
 
 include "jbuild/premake/Common.lua"
 include "jbuild/premake/Warnings.lua"
+include "jbuild/premake/Signing.lua"
 
 -- AFTER Common.lua (overrides its support_winxp()).
 include "jbuild/premake/XP.lua"
@@ -33,6 +34,7 @@ workspace "Dependencies"
 	common_workspace()
 	xp_workspace()
 	warnings_workspace()
+	signing_workspace()
 
 -- --------------------------------------------------------------------------------------------
 -- dep(name, opts) - one vendored static library. Produces <name>_static.lib (the name consumers
