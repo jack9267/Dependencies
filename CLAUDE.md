@@ -125,7 +125,7 @@ Rules and findings for the Dependencies repo (the vendored third-party libraries
 
 ## zstd (`Projects/zstd`)
 
-- **1.5.7, stock** (2026-11-02), for Galactic's own use and for curl, which accepts zstd responses (`HAVE_ZSTD`). `zstd_static` and `zstd.dll` from `lib/`
+- **1.6.0, stock** (2026-12-09, from 1.5.7, added 2026-11-02; tarball checked against the release's `.sha256`), for Galactic's own use and for curl, which accepts zstd responses (`HAVE_ZSTD`). `zstd_static` and `zstd.dll` from `lib/`
   (common, compress, decompress, dictBuilder), with `zstd.h`, `zdict.h` and `zstd_errors.h` in `include\`.
   Two symlinks in the release's command-line tests (`tests/cli-tests/bin/unzstd`, `zstdcat`) cannot be made
   on Windows and are left out; nothing builds from them.
@@ -134,6 +134,11 @@ Rules and findings for the Dependencies repo (the vendored third-party libraries
   on XP, and the XP check on `zstd.dll` is clean (it imports only `KERNEL32` and the CRT).
 - **`ZSTD_DISABLE_ASM` everywhere**: the x86_64 assembly decoder is GCC/clang-only, and the Apple build compiles
   every architecture in one go. MSVC always uses the C decoder anyway.
+- **No legacy formats** (frames from before zstd 0.8): `lib/legacy` isn't built and `ZSTD_LEGACY_SUPPORT` isn't
+  defined, so it is 0 - 1.6.0's default in all its own build systems too, and the user's choice to keep (2026-12-09).
+  A v0.7 frame is refused as `prefix_unknown`. 1.6.0 removed `ZSTD_copyCCtx`/`ZSTD_copyDCtx`, which nothing here
+  used. Tested (x86/x64, Debug/Release, a program linking `zstd_static`): levels 1 to 22, 4 workers, a trained
+  dictionary, a frame compressed by 1.5.7's DLL read back; `zstd.dll`'s imports are 1.5.7's exactly.
 
 ## LZMA SDK (`Projects/lzma`)
 
