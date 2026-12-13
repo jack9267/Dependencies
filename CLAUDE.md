@@ -52,8 +52,8 @@ Rules and findings for the Dependencies repo (the vendored third-party libraries
   Windows and Unix (its `MG_ENABLE_DIRLIST` was 1 there), so a folder under Galactic's `htdocs` (`CHttpServer` with
   no resource manager) is now a 403, not a listing. 7.24 also replaced `mg_http_start_*` with `mg_http_stream_body`;
   nothing used either.
-- **TLS is its OpenSSL backend on our LibreSSL** (`MG_TLS=MG_TLS_OPENSSL`, LibreSSL's headers where LibreSSL is
-  built; FreeBSD's base OpenSSL there). A program linking `mongoose7_static` links `ssl_static` and `crypto_static`
+- **TLS is its OpenSSL backend on our LibreSSL** (`MG_TLS=MG_TLS_OPENSSL`, LibreSSL's headers on every target; FreeBSD
+  took its base OpenSSL until 2026-12-12). A program linking `mongoose7_static` links `ssl_static` and `crypto_static`
   too - no `bcrypt`, as YY-Thunks gives LibreSSL its `BCryptGenRandom` (see LibreSSL below). Consumers need no define: `mongoose.h` declares the same for any backend.
   **The one patch**: `BIO_set_init(bio, 1)` after mongoose makes its BIO in `mg_tls_init`. OpenSSL's `BIO_new`
   marks a BIO whose method has no `create` initialised; LibreSSL's doesn't, so every read failed with
@@ -126,10 +126,17 @@ Rules and findings for the Dependencies repo (the vendored third-party libraries
   -DCURL_ZSTD=OFF -DCURL_BROTLI=OFF -DUSE_NGHTTP2=OFF -DUSE_LIBIDN2=OFF -DCURL_USE_LIBPSL=OFF -DCURL_USE_LIBSSH2=OFF
   -DCURL_USE_GSSAPI=OFF -DCURL_DISABLE_LDAP=ON`), as the Apple one, the defines adding TLS and compression; its CA
   bundle and path, which CMake wrote as "none", are taken out (Galactic gives curl its certificates in memory). It
-  says `SIZEOF_SIZE_T 8`: x64 only. FreeBSD keeps its base OpenSSL. Seen: Galactic's UnitTests and a server program
+  says `SIZEOF_SIZE_T 8`: x64 only. Seen: Galactic's UnitTests and a server program
   linked with them on Linux, `ldd` showing no libcurl, libssl or libcrypto, the tests passing and the server running.
-- **`Projects/curl/apple/curl_config.h` is still 8.12.1's.** It has to be made again by curl's CMake on macOS
-  before the iOS build can be trusted with 8.23.0 (not done).
+- **FreeBSD and macOS build LibreSSL and curl too** (2026-12-12, the user's call: one curl and TLS everywhere, so we
+  control the version; jbuild links them statically there as on Linux, and on Apple adds the SystemConfiguration and
+  CoreFoundation frameworks curl's `macos.c` needs). `Projects/curl/freebsd/curl_config.h` was made by curl 8.23.0's
+  CMake cross-configured against a FreeBSD 14.3 sysroot (clang 19 `--target=x86_64-unknown-freebsd14.3`, lld) with
+  Linux's options, `CURL_OS` set to "FreeBSD" (the cross-configure wrote the triple); LibreSSL's FreeBSD defines and
+  compat sources (freezero, recallocarray, syslog_r - its libc has the rest) are what its own CMake found the same way.
+  `Projects/curl/apple/curl_config.h` was made again with curl 8.23.0's CMake on macOS 26 (SDK 27, arm64, deployment
+  13.0), Linux's options; it was 8.12.1's. All three have HSTS and HTTP signatures off - curl's CMake turns them off
+  when TLS is off at configure time - and the threaded resolver.
 
 ## zstd (`Projects/zstd`)
 

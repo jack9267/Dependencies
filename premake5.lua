@@ -151,9 +151,10 @@ local GUI     = { "windows", "macosx", "ios", "android" }
 local WINDOWS_TARGET = os.target() == "windows"
 local IOS_TARGET = os.target() == "ios"
 local LINUX_TARGET = os.target() == "linux"
--- Where LibreSSL and curl are built: with a renderer, and on Linux too, so a program there can link them
--- statically and run on a machine without the libssl/libcurl packages. FreeBSD keeps its base system's OpenSSL.
-local TLS = table.join(GUI, { "linux" })
+local BSD_TARGET = os.target() == "bsd"
+-- Where LibreSSL and curl are built: every target - with a renderer, and on Linux and FreeBSD too - so a program
+-- links them statically and runs on a machine without the libssl/libcurl packages.
+local TLS = table.join(GUI, { "linux", "bsd" })
 
 -- iOS has no system(); lua's os.execute and squirrel's system lib are its only callers here. A
 -- force-included shim turns just those calls into a no-op ("no shell"), leaving everything else - and
@@ -356,12 +357,10 @@ dep("mongoose6", { includedirs = { "Projects/mongoose6/include/mongoose6" },
 -- mongoose7: MG_IO_SIZE is the step its buffers grow and round by, and how much of a served file static_cb
 -- keeps queued. 7.23's default is 16 KB (7.1's was 512, and queued twice that); 32 KB a file at a time.
 -- Used only inside mongoose.c.
--- TLS is its OpenSSL backend (MG_TLS_OPENSSL), on our LibreSSL where that is built and on the system's OpenSSL
--- elsewhere (FreeBSD's base); a program linking it links ssl_static and crypto_static (or -lssl -lcrypto). Only
--- mongoose.c needs MG_TLS: what mongoose.h declares for a consumer (mg_tls_opts, mg_tls_init) is the same with
--- any backend, and struct mg_tls is reached only through the connection's pointer.
-dep("mongoose7", { includedirs = table.join({ "Projects/mongoose7/include/mongoose7" },
-		table.contains(TLS, os.target()) and { "Projects/libressl/src/include" } or {}),
+-- TLS is its OpenSSL backend (MG_TLS_OPENSSL) on our LibreSSL, on every target, as curl's: a program linking it links
+-- ssl_static and crypto_static. Only mongoose.c needs MG_TLS: what mongoose.h declares for a consumer (mg_tls_opts,
+-- mg_tls_init) is the same with any backend, and struct mg_tls is reached only through the connection's pointer.
+dep("mongoose7", { includedirs = { "Projects/mongoose7/include/mongoose7", "Projects/libressl/src/include" },
 	defines = { "MG_IO_SIZE=32768", "MG_TLS=MG_TLS_OPENSSL" } })
 
 -- sqlite: one translation unit. The version .rc is for the DLL only (RC_VERONLY gates it); a static
@@ -884,6 +883,16 @@ local libressl_defines = WINDOWS_TARGET and {
 	"HAVE_GETLINE", "HAVE_GETOPT", "HAVE_GETPAGESIZE", "HAVE_MEMMEM", "HAVE_NETINET_IP_H", "HAVE_REALLOCARRAY",
 	"HAVE_RESOLV_H", "HAVE_STRCASECMP", "HAVE_STRNDUP", "HAVE_STRNLEN", "HAVE_STRSEP", "HAVE_SYSLOG",
 	"HAVE_VSYSLOG",
+} or BSD_TARGET and {
+	-- FreeBSD 14's libc, as LibreSSL's own CMake finds it (cross-configured against a 14.3 sysroot).
+	"LIBRESSL_INTERNAL", "OPENSSL_NO_HW_PADLOCK", "__BEGIN_HIDDEN_DECLS=", "__END_HIDDEN_DECLS=",
+	"OPENSSL_NO_ASM", "SIZEOF_TIME_T=8",
+	"HAVE_ARC4RANDOM_BUF", "HAVE_ARC4RANDOM_UNIFORM", "HAVE_ARPA_NAMESER_H", "HAVE_ASPRINTF", "HAVE_CLOCK_GETTIME",
+	"HAVE_ENDIAN_H", "HAVE_ERR_H", "HAVE_EXPLICIT_BZERO", "HAVE_FTRUNCATE", "HAVE_GETDELIM", "HAVE_GETENTROPY",
+	"HAVE_GETLINE", "HAVE_GETOPT", "HAVE_GETPAGESIZE", "HAVE_GETPROGNAME", "HAVE_MACHINE_ENDIAN_H", "HAVE_MEMMEM",
+	"HAVE_NETINET_IP_H", "HAVE_REALLOCARRAY", "HAVE_RESOLV_H", "HAVE_STRCASECMP", "HAVE_STRLCAT", "HAVE_STRLCPY",
+	"HAVE_STRNDUP", "HAVE_STRNLEN", "HAVE_STRSEP", "HAVE_STRTONUM", "HAVE_SYSLOG", "HAVE_TIMESPECSUB",
+	"HAVE_TIMINGSAFE_BCMP", "HAVE_TIMINGSAFE_MEMCMP", "HAVE_VSYSLOG",
 } or {
 	-- The libc of macOS, iOS and Android has these, so the compat headers use the system's.
 	"LIBRESSL_INTERNAL", "OPENSSL_NO_HW_PADLOCK", "__BEGIN_HIDDEN_DECLS=", "__END_HIDDEN_DECLS=",
@@ -911,10 +920,11 @@ local LIBRESSL_PLATFORM = srcs("Projects/libressl/src/crypto", WINDOWS_TARGET an
 	-- What LibreSSL's CMake compiles on glibc, and the three left out of the defines above.
 	"compat/getprogname_linux", "compat/strtonum", "compat/timingsafe_bcmp", "compat/strlcat", "compat/strlcpy",
 	"compat/arc4random", "compat/arc4random_uniform",
-} or { "compat/explicit_bzero" })
+} or BSD_TARGET and {} or { "compat/explicit_bzero" })
+-- FreeBSD's libc has reallocarray and timingsafe_memcmp too: CMake compiles only the first three there.
 local LIBRESSL_COMPAT = table.join(LIBRESSL_PLATFORM, srcs("Projects/libressl/src/crypto", table.join({
-	"compat/freezero", "compat/recallocarray", "compat/syslog_r", "compat/timingsafe_memcmp",
-}, LINUX_TARGET and {} or { "compat/reallocarray" })))
+	"compat/freezero", "compat/recallocarray", "compat/syslog_r",
+}, BSD_TARGET and {} or { "compat/timingsafe_memcmp" }, (LINUX_TARGET or BSD_TARGET) and {} or { "compat/reallocarray" })))
 
 -- Each library's hidden/ (its own copies of the public headers, marking what is internal) comes before
 -- include/, as in the CMake build.
@@ -1081,10 +1091,11 @@ dep("ssl", {
 -- --------------------------------------------------------------------------------------------
 -- Remaining from-source libraries: graphics / network / UI. Windows needs no generated headers.
 
--- macOS links the libcurl its SDK has; iOS has none, so there it is built from the vendored source, on
--- LibreSSL as here. curl takes its platform from a configure-made curl_config.h; Projects/curl/apple's
--- is one made by curl's own CMake on macOS (the two share a libc), with nothing in it about TLS or zlib -
--- those are the defines.
+-- Built everywhere but Android, on LibreSSL as here, so a program links it statically and needs no libcurl
+-- or libssl where it runs (macOS too, though it has a libcurl of its own). curl takes its platform from a
+-- configure-made curl_config.h: Projects/curl/apple's (also iOS's), linux's and freebsd's were made by curl's
+-- own CMake (freebsd's cross-configured against a FreeBSD 14.3 sysroot), with nothing in them about TLS or
+-- zlib - those are the defines.
 --
 -- Windows takes one too (curl's config-win32.h is for Visual Studio 2010-2013 only since 8.13):
 -- Projects/curl/windows's was made by curl's own CMake against this LibreSSL and zlib, with the features
@@ -1092,14 +1103,15 @@ dep("ssl", {
 -- 8.19.0 curl refuses anything older); what it calls from Vista on - BCryptGenRandom, if_nametoindex and
 -- the rest - YY-Thunks supplies on XP builds, as for LibreSSL.
 dep("curl", {
-	systems = { "windows", "ios", "linux" },
+	systems = { "windows", "macosx", "ios", "linux", "bsd" },
 	defines = not WINDOWS_TARGET and {
 		"HAVE_CONFIG_H", "BUILDING_LIBCURL", "CURL_STATICLIB", "USE_OPENSSL", "HAVE_LIBZ", "HAVE_ZLIB_H",
 		"HAVE_ZSTD", "CURL_DISABLE_OPENSSL_AUTO_LOAD_CONFIG",
 	} or {
 		"HAVE_CONFIG_H", "BUILDING_LIBCURL", "CURL_STATICLIB", "_WIN32_WINNT=0x0600",
 	},
-	includedirs = table.join({ WINDOWS_TARGET and "Projects/curl/windows" or LINUX_TARGET and "Projects/curl/linux" or "Projects/curl/apple" },
+	includedirs = table.join({ WINDOWS_TARGET and "Projects/curl/windows" or LINUX_TARGET and "Projects/curl/linux"
+		or BSD_TARGET and "Projects/curl/freebsd" or "Projects/curl/apple" },
 		{ "Projects/curl/src/include", "Projects/curl/src/lib",
 		"Projects/libressl/src/include", "Projects/zlib/include", "Projects/zstd/src/lib" }),
 	-- The DLL drops CURL_STATICLIB, compiles the version .rc, and links the ssl/crypto/zlib/zstd DLLs and bcrypt
