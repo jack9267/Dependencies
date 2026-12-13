@@ -218,6 +218,14 @@ Rules and findings for the Dependencies repo (the vendored third-party libraries
   `SDL_GameControllerGetSteamHandle`. Built x86 and x64, Debug and Release, no warnings; a test linking
   `SDL2_static` (x86, both configurations, under cdb) made a window and a Direct3D renderer, ran events and frames
   for two seconds and shut down. Not yet built on the Mac, and nothing run on XP.
+- **macOS (2026-12-12): built, with EGL on.** 2.32 asks `#ifdef SDL_VIDEO_OPENGL_EGL` (2.28 asked `#if`), so our
+  `SDL_VIDEO_OPENGL_EGL=0` no longer switched it off and the Cocoa sources wanted `<EGL/egl.h>`. It is built as SDL's
+  own CMake builds it: `src/video/khronos` on the include path, `SDL_egl.c` and `SDL_cocoaopengles.m` compiled (libEGL
+  is loaded only if a program asks for OpenGL ES). The GLES2 renderer still asks `#if`, so its `=0` stands.
+- **On the Mac the headers project copies only the core set**: ogg, vorbis, theora, freetype (and the rest marked
+  `systems = WINDOWS`) are not in `include/` there, so Galactic's Mac modules that need them (Audio, LucasFont, ...)
+  don't compile against this tree - melanie's older `~/Scratch2/deps-make` copy has them. Not fixed yet; the GTAC server
+  build only builds the Galactic libraries it links.
 
 ## libpng (`Projects/png`)
 

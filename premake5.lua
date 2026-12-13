@@ -677,14 +677,14 @@ dep("zip", {
 -- On macOS SDL needs no configure either - SDL_config.h selects SDL_config_macosx.h. The cross-platform
 -- core (NOT the blanket render/*/*.c, which would pull in Direct3D) plus the Cocoa / CoreAudio / Metal /
 -- IOKit backends (.m is Objective-C). A consumer links the usual frameworks (jbuild/make/galactic.mk).
--- The shipped SDL_config_macosx.h enables EGL (for the ANGLE build); a native macOS SDL uses CGL/Metal,
--- so EGL is off (the config's #ifndef lets the define win).
-local SDL_MAC = "Projects/SDL/src/src/"
+-- SDL_config_macosx.h enables EGL (for ANGLE). Since 2.32 SDL asks #ifdef SDL_VIDEO_OPENGL_EGL, so it can't be
+-- switched off by defining it 0: it is built as SDL's own CMake builds it, with its bundled Khronos headers. SDL
+-- loads libEGL only if a program asks for OpenGL ES. The GLES2 renderer still asks #if, so =0 keeps it out.
 dep("SDL2", {
 	systems     = { "macosx" },
 	dir         = "Projects/SDL",
-	defines     = { "SDL2_BUILDING", "SDL2_STATIC", "HAVE_LIBC", "SDL_VIDEO_OPENGL_EGL=0", "SDL_VIDEO_RENDER_OGL_ES2=0" },
-	includedirs = { "Projects/SDL/src/include" },
+	defines     = { "SDL2_BUILDING", "SDL2_STATIC", "HAVE_LIBC", "SDL_VIDEO_RENDER_OGL_ES2=0" },
+	includedirs = { "Projects/SDL/src/include", "Projects/SDL/src/src/video/khronos" },
 	files = srcs("Projects/SDL/src/src", {
 		"*", "atomic/*", "audio/*", "cpuinfo/*", "dynapi/*", "events/*", "file/*", "haptic/*", "hidapi/*",
 		"joystick/*", "libm/*", "locale/*", "misc/*", "power/*", "render/*", "sensor/*", "stdlib/*",
@@ -697,7 +697,6 @@ dep("SDL2", {
 		files(srcs("Projects/SDL/src/src", {
 			"audio/coreaudio/*", "video/cocoa/*", "render/metal/*", "joystick/iphoneos/*", "file/cocoa/*",
 			"filesystem/cocoa/*", "locale/macosx/*", "misc/macosx/*" }, "m"))
-		removefiles { SDL_MAC .. "video/SDL_egl.c", SDL_MAC .. "video/cocoa/SDL_cocoaopengles.m" }
 	end,
 })
 
