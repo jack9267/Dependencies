@@ -105,6 +105,14 @@ x509_issuer_cache_free(void)
 	while (x509_issuer_cache_count > 0)
 		x509_issuer_cache_free_oldest();
 	(void) pthread_mutex_unlock(&x509_issuer_tree_mutex);
+#ifdef _WIN32
+	/*
+	 * Dependencies: only OPENSSL_cleanup calls this. On Windows the mutex
+	 * allocated a CRITICAL_SECTION when first taken; free it (taken again,
+	 * it allocates another).
+	 */
+	(void) pthread_mutex_destroy(&x509_issuer_tree_mutex);
+#endif
 }
 
 /*

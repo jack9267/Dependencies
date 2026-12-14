@@ -78,6 +78,16 @@ CRYPTO_lock(int mode, int type, const char *file, int line)
 	else if (mode & CRYPTO_UNLOCK)
 		(void) pthread_mutex_unlock(&locks[type]);
 }
+
+/*
+ * Dependencies: OPENSSL_cleanup calls this last. A static mutex allocates
+ * nothing here, so there is nothing to free; Windows builds
+ * compat/crypto_lock_win.c instead, whose locks are allocated.
+ */
+void
+crypto_lock_cleanup(void)
+{
+}
 LCRYPTO_ALIAS(CRYPTO_lock);
 
 int

@@ -44,6 +44,27 @@ CRYPTO_lock(int mode, int type, const char *file, int line)
 		LeaveCriticalSection(locks[type]);
 }
 
+/*
+ * Dependencies: each lock allocates its CRITICAL_SECTION when it is first
+ * taken, and nothing freed them: a debug CRT reports them as leaks at exit.
+ * OPENSSL_cleanup calls this last. A lock taken again afterwards allocates
+ * its section again.
+ */
+void
+crypto_lock_cleanup(void)
+{
+	int i;
+
+	for (i = 0; i < CRYPTO_NUM_LOCKS; i++) {
+		LPCRITICAL_SECTION lcs = InterlockedExchangePointer(
+		    (PVOID *)&locks[i], NULL);
+		if (lcs != NULL) {
+			DeleteCriticalSection(lcs);
+			free(lcs);
+		}
+	}
+}
+
 int
 CRYPTO_add_lock(int *pointer, int amount, int type, const char *file,
     int line)

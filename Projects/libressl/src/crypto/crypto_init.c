@@ -113,6 +113,8 @@ OPENSSL_cleanup(void)
 
 	x509_issuer_cache_free();
 
+	crypto_lock_cleanup(); /* Dependencies: see crypto_lock.c */
+
 	crypto_init_cleaned_up = 1;
 }
 LCRYPTO_ALIAS(OPENSSL_cleanup);

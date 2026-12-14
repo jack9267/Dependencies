@@ -67,8 +67,18 @@ Rules and findings for the Dependencies repo (the vendored third-party libraries
 
 ## LibreSSL (`Projects/libressl`)
 
-- **4.4.1, stock** (2026-11-13; 4.4.0 on 2026-11-02, from 2.7.5). `src` is the release tarball unchanged. 2.7.5
-  carried one patch, an XP fallback for `pthread_once` in `include/compat/pthread.h`; it is gone (see YY-Thunks below).
+- **4.4.1** (2026-11-13; 4.4.0 on 2026-11-02, from 2.7.5). `src` is the release tarball with one patch. 2.7.5
+  carried another, an XP fallback for `pthread_once` in `include/compat/pthread.h`; it is gone (see YY-Thunks below).
+- **The patch: `OPENSSL_cleanup` frees LibreSSL's locks** (2026-12-14, marked `Dependencies:`). On Windows each of
+  the 41 locks in `crypto/compat/crypto_lock_win.c` (Windows builds that file, not `crypto_lock.c`) allocates its
+  `CRITICAL_SECTION` when first taken, as does the issuer cache's mutex (`compat/pthread.h`), and nothing freed them, so
+  a debug CRT reported them as leaks at exit (a server or launcher showed "Detected memory leaks!"). `OPENSSL_cleanup`
+  now calls `crypto_lock_cleanup` last (`crypto_lock_win.c`; a no-op in `crypto_lock.c`, where a static mutex
+  allocates nothing), and `x509_issuer_cache_free`, which only it calls, destroys its mutex on Windows. A lock taken
+  after that allocates again. Only `OPENSSL_cleanup` frees LibreSSL's state - its issuer cache, ex_data classes and
+  error strings too; `EVP_cleanup`, `CRYPTO_cleanup_all_ex_data` and the rest are empty - so a program must call it
+  (Galactic's `ossl_cleanup` does). Seen on Windows: a server making an HTTPS request, and GTAC's launcher, exit with
+  nothing reported. Take the patch over when updating LibreSSL.
 - **Checking a release**: ftp.openbsd.org's `SHA256` is signed (`SHA256.asc`, and each tarball's `.asc`) by Brent
   Cook's key, `libressl.asc` beside them. 4.4.1 fixed an out-of-bounds read in TLS 1.2 renegotiation and peers
   sending more than 32 signature algorithms - three `ssl/*.c` files, `cert.pem`, no source-list change. Built x86
